@@ -85,7 +85,17 @@ async function daysSinceLastPost() {
 }
 
 async function nextDuePost() {
-  const files = (await readdir(QUEUE)).filter((f) => f.endsWith(".json")).sort();
+  // Git ne garde pas un dossier vide : une fois le dernier post publié, posts/queue
+  // disparaît du dépôt et readdir plantait (ENOENT), donc chaque lancement suivant
+  // échouait au lieu de dire simplement qu'il n'y a rien à publier (11 déc. 2026).
+  let files;
+  try {
+    files = (await readdir(QUEUE)).filter((f) => f.endsWith(".json")).sort();
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+    console.log("File vide (pas de dossier posts/queue) — rien à publier.");
+    return null;
+  }
   const today = new Date().toISOString().slice(0, 10);
   for (const f of files) {
     const post = JSON.parse(await readFile(path.join(QUEUE, f), "utf8"));
